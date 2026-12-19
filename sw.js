@@ -8,6 +8,7 @@ self.addEventListener('activate', e => e.waitUntil(
 // 네트워크 우선, 실패하면 캐시 (업데이트가 바로 반영되도록)
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).pathname.endsWith('.apk')) return; // 설치 파일은 캐시하지 않음
   e.respondWith(fetch(e.request).then(r => {
     const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r;
   }).catch(() => caches.match(e.request)));
