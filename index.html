@@ -4,179 +4,524 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>사진대장</title>
+<meta name="claude:search" content="현장 사진대장을 폰으로 만드는 앱입니다. 한 장에 사진 4장(2장씩 두 칸)과 설명을 넣고, 카메라로 바로 찍거나 앨범에서 고릅니다. 한 장이 다 차면 다음 장으로 넘어가고, 엑셀이나 한글(HWPX) 파일로 내보냅니다.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1e3a5f">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; min-width: 0; }
   body { margin: 0; font-family: sans-serif; background: #eef1f5; color: #1e2a38; }
-  header { background: #1e3a5f; color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 2; }
+  header { background: #1e3a5f; color: #fff; padding: 12px 14px; position: sticky; top: 0; z-index: 3; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   header h1 { font-size: 18px; margin: 0; }
-  header button { background: transparent; color: #fff; border: 1px solid #fff8; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  header button { background: transparent; color: #fff; border: 1px solid #fff8; border-radius: 6px; padding: 7px 10px; font-size: 13px; }
+  .nav { display: grid; grid-template-columns: 44px 1fr 44px; gap: 6px; align-items: center; margin-top: 10px; }
+  .nav button { font-size: 18px; padding: 6px 0; }
+  .nav button:disabled { opacity: .35; }
+  #pageno { text-align: center; font-weight: bold; font-size: 16px; }
+  #pageno small { display: block; font-weight: normal; font-size: 12px; opacity: .8; }
   main { padding: 12px; }
   .card { background: #fff; border-radius: 12px; padding: 12px; margin-bottom: 14px; box-shadow: 0 1px 3px #0002; }
   .no { font-weight: bold; color: #1e3a5f; margin-bottom: 8px; }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .slot { aspect-ratio: 4 / 3; border: 2px dashed #b7c2d0; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #8a97a8; font-size: 14px; overflow: hidden; position: relative; background: #f7f9fb; }
+  .pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
+  .slot { aspect-ratio: 4 / 3; border: 2px dashed #b7c2d0; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #8a97a8; font-size: 14px; overflow: hidden; position: relative; background: #f7f9fb; text-align: center; }
+  .slot.has { border-style: solid; border-color: #1e3a5f33; }
   .slot img { width: 100%; height: 100%; object-fit: cover; }
   .slot .tag { position: absolute; top: 4px; left: 4px; background: #1e3a5fcc; color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 4px; }
   .slot.after .tag { background: #e07b1fcc; }
-  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
-  .btns button { padding: 9px 0; font-size: 14px; border: 1px solid #b7c2d0; border-radius: 6px; background: #fff; color: #1e3a5f; }
+  .btns { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 4px; margin-top: 4px; }
+  .btns button { padding: 10px 0; font-size: 14px; border: 1px solid #b7c2d0; border-radius: 6px; background: #fff; color: #1e3a5f; }
   .btns button.cam { background: #1e3a5f; color: #fff; border-color: #1e3a5f; font-weight: bold; }
-  textarea { width: 100%; margin-top: 8px; min-height: 60px; border: 1px solid #cfd7e2; border-radius: 8px; padding: 8px; font-size: 15px; resize: vertical; font-family: inherit; }
-  .hint { text-align: center; color: #8a97a8; font-size: 12px; padding-bottom: 20px; }
+  textarea { width: 100%; margin-top: 8px; min-height: 56px; border: 1px solid #cfd7e2; border-radius: 8px; padding: 8px; font-size: 16px; resize: vertical; font-family: inherit; }
+  .tools { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; margin: 4px 0 10px; }
+  .tools button { padding: 13px 0; font-size: 15px; border: 0; border-radius: 10px; background: #1e3a5f; color: #fff; font-weight: bold; }
+  .tools button.hwp { background: #2f6db5; }
+  .tools button.sub { background: #fff; color: #1e3a5f; border: 1px solid #b7c2d0; font-weight: normal; }
+  .hint { text-align: center; color: #8a97a8; font-size: 12px; padding: 0 12px 24px; line-height: 1.6; }
   #install { display:none; margin:12px 12px 0; background:#e07b1f; color:#fff; border-radius:12px; padding:14px; font-size:15px; line-height:1.5; }
   #install b { font-size:17px; }
   #install button { margin-top:10px; width:100%; padding:12px; font-size:16px; border:0; border-radius:8px; background:#fff; color:#1e3a5f; font-weight:bold; }
   #install .close { background:transparent; color:#fff; font-weight:normal; margin-top:4px; padding:6px; font-size:13px; }
+  #toast { position: fixed; left: 12px; right: 12px; bottom: 16px; background: #1e2a38; color: #fff; border-radius: 10px; padding: 12px 14px; font-size: 15px; display: none; z-index: 5; box-shadow: 0 4px 12px #0004; align-items: center; justify-content: space-between; gap: 10px; }
+  #toast button { background: #fff; color: #1e2a38; border: 0; border-radius: 6px; padding: 8px 10px; font-size: 14px; flex: none; }
+  #dlg { position: fixed; inset: 0; background: #0007; display: none; align-items: center; justify-content: center; z-index: 6; padding: 20px; }
+  #dlg .box { background: #fff; border-radius: 12px; padding: 18px; max-width: 360px; width: 100%; font-size: 16px; line-height: 1.5; }
+  #dlg .row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; margin-top: 14px; }
+  #dlg button { padding: 12px 0; font-size: 15px; border-radius: 8px; border: 1px solid #b7c2d0; background: #fff; color: #1e3a5f; }
+  #dlg button.ok { background: #c0392b; color: #fff; border-color: #c0392b; }
+  #busy { position: fixed; inset: 0; background: #fff9; display: none; align-items: center; justify-content: center; z-index: 7; font-size: 17px; font-weight: bold; color: #1e3a5f; }
 </style>
 </head>
 <body>
 <header>
-  <h1>사진대장 v2.1</h1>
-  <button id="reset">전체 지우기</button>
+  <div class="top">
+    <h1>사진대장 v3</h1>
+    <button id="reset">전체 지우기</button>
+  </div>
+  <div class="nav">
+    <button id="prev" aria-label="이전 장">◀</button>
+    <div id="pageno"></div>
+    <button id="next" aria-label="다음 장">▶</button>
+  </div>
 </header>
 <div id="install"></div>
-<main id="list"></main>
-<p class="hint">칸을 누르거나 <b>찍기</b>를 누르면 카메라가 바로 열립니다. 찍어 둔 사진은 <b>앨범</b>에서 고르세요.<br>내용은 폰에 자동 저장됩니다.</p>
+<main>
+  <div id="list"></div>
+  <div class="tools">
+    <button id="xlsx">엑셀로 내보내기</button>
+    <button id="hwpx" class="hwp">한글(HWPX)로 내보내기</button>
+    <button id="addpage" class="sub">+ 새 장 추가</button>
+    <button id="delpage" class="sub">이 장 지우기</button>
+  </div>
+</main>
+<p class="hint">칸이나 <b>찍기</b>를 누르면 카메라가 바로 열립니다. 찍어 둔 사진은 <b>앨범</b>에서 고르세요.<br>한 장에 사진 4장이 다 차면 다음 장으로 넘어갑니다. 내용은 폰에 자동 저장됩니다.</p>
+<div id="toast"><span id="toastmsg"></span><button id="toastbtn" hidden></button></div>
+<div id="dlg"><div class="box"><div id="dlgmsg"></div><div class="row"><button id="dlgno">취소</button><button id="dlgok" class="ok">확인</button></div></div></div>
+<div id="busy">파일을 만드는 중입니다…</div>
 <!-- 카메라 전용(capture: 뒤쪽 카메라 바로 열기) / 앨범 선택용 -->
 <input type="file" id="camera" accept="image/*" capture="environment" hidden>
 <input type="file" id="picker" accept="image/*" hidden>
 
 <script>
-  // 4칸 × (사진 2장 + 설명). localStorage 에 자동 저장.
-  const COUNT = 4;
-  const KEY = 'photopair-v1';
-  let data;
-  try { data = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { data = []; }
-  for (let i = 0; i < COUNT; i++) data[i] = data[i] || { a: '', b: '', memo: '' };
+{
+// ===================== 저장 (IndexedDB, 안 되면 localStorage) =====================
+// 상태: { pages: [ [카드, 카드], ... ], cur }  카드 = { a: 사진1, b: 사진2, memo }
+// 한 장 = 카드 2개 = 사진 4장
+const PER_PAGE = 2;
+const OLD_KEY = 'photopair-v1';
+const STATE_KEY = 'photopair-v3';
+const blankCard = () => ({ a: '', b: '', memo: '' });
+const blankPage = () => Array.from({ length: PER_PAGE }, blankCard);
 
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(data)); }
-    catch (e) { alert('저장 공간이 부족합니다. 일부 사진을 지워 주세요.'); }
+let db = null;
+function openDB() {
+  return new Promise(res => {
+    try {
+      const r = indexedDB.open('photopair', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+    } catch (e) { res(null); }
+  });
+}
+function idbGet(k) {
+  return new Promise(res => {
+    try { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }
+    catch (e) { res(undefined); }
+  });
+}
+function idbPut(k, v) {
+  return new Promise((res, rej) => {
+    try { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }
+    catch (e) { rej(e); }
+  });
+}
+
+let state = { pages: [blankPage()], cur: 0 };
+let saveTimer = null, noStore = false;
+function save() {
+  if (noStore) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      if (db) await idbPut(STATE_KEY, state);
+      else localStorage.setItem(STATE_KEY, JSON.stringify(state));
+    } catch (e) { toast('저장 공간이 부족합니다. 내보낸 뒤 사진을 지워 주세요.'); }
+  }, 250);
+}
+
+async function load() {
+  db = await openDB();
+  let s = db ? await idbGet(STATE_KEY) : null;
+  if (!s) { try { s = JSON.parse(localStorage.getItem(STATE_KEY)); } catch (e) {} }
+  if (!s) {
+    // 예전 버전(4칸 한 화면) 자료가 있으면 2장으로 옮김
+    let old = null; try { old = JSON.parse(localStorage.getItem(OLD_KEY)); } catch (e) {}
+    if (Array.isArray(old) && old.some(c => c && (c.a || c.b || c.memo))) {
+      const cards = old.map(c => ({ a: c.a || '', b: c.b || '', memo: c.memo || '' }));
+      const pages = [];
+      for (let i = 0; i < cards.length; i += PER_PAGE) pages.push(cards.slice(i, i + PER_PAGE));
+      while (pages[pages.length - 1].length < PER_PAGE) pages[pages.length - 1].push(blankCard());
+      s = { pages, cur: 0 };
+    }
   }
+  if (s && Array.isArray(s.pages) && s.pages.length) state = { pages: s.pages, cur: Math.min(s.cur | 0, s.pages.length - 1) };
+  if (!db) { try { localStorage.setItem('photopair-test', '1'); localStorage.removeItem('photopair-test'); } catch (e) { noStore = true; } }
+  if (noStore) toast('이 화면에서는 자동 저장이 되지 않습니다. 다 찍은 뒤 바로 내보내 주세요.');
+  save();
+  render();
+}
 
-  const list = document.getElementById('list');
-  const picker = document.getElementById('picker');
-  const camera = document.getElementById('camera');
-  let target = null; // {i, side}
+// ===================== 화면 =====================
+const list = document.getElementById('list');
+const camera = document.getElementById('camera');
+const picker = document.getElementById('picker');
+let target = null; // {p, i, side}
 
-  function render() {
-    list.innerHTML = '';
-    data.forEach((item, i) => {
-      const card = document.createElement('div');
-      card.className = 'card';
-      card.innerHTML =
-        `<div class="no">NO. ${String(i + 1).padStart(2, '0')}</div>
-         <div class="pair">
-           ${slot(item.a, i, 'a', '사진 1')}
-           ${slot(item.b, i, 'b', '사진 2')}
-         </div>
-         <textarea placeholder="설명을 입력하세요" data-i="${i}"></textarea>`;
-      card.querySelector('textarea').value = item.memo;
-      list.appendChild(card);
-    });
-  }
-  function slot(src, i, side, label) {
-    const d = `data-i="${i}" data-side="${side}"`;
-    return `<div>
-      <div class="slot ${side === 'b' ? 'after' : ''}" ${d} data-src="camera">
-        <span class="tag">${label}</span>
-        ${src ? `<img src="${src}">` : '📷 눌러서 촬영'}
-      </div>
-      <div class="btns">
-        <button type="button" class="cam" ${d} data-src="camera">📷 찍기</button>
-        <button type="button" ${d} data-src="album">🖼 앨범</button>
-      </div>
+const pageFull = pg => pg.every(c => c.a && c.b);
+const pageEmpty = pg => pg.every(c => !c.a && !c.b && !c.memo);
+
+function render() {
+  const pg = state.pages[state.cur];
+  const filled = pg.reduce((n, c) => n + (c.a ? 1 : 0) + (c.b ? 1 : 0), 0);
+  document.getElementById('pageno').innerHTML = `${state.cur + 1}쪽 / ${state.pages.length}쪽<small>사진 ${filled} / ${PER_PAGE * 2}</small>`;
+  document.getElementById('prev').disabled = state.cur === 0;
+  document.getElementById('next').disabled = state.cur === state.pages.length - 1 && pageEmpty(pg);
+  list.innerHTML = pg.map((c, i) => {
+    const no = state.cur * PER_PAGE + i + 1;
+    return `<div class="card">
+      <div class="no">NO. ${String(no).padStart(2, '0')}</div>
+      <div class="pair">${slot(c.a, i, 'a', '사진 1')}${slot(c.b, i, 'b', '사진 2')}</div>
+      <textarea placeholder="설명을 입력하세요" data-i="${i}" id="memo-${state.cur}-${i}"></textarea>
     </div>`;
+  }).join('');
+  list.querySelectorAll('textarea').forEach(t => { t.value = pg[+t.dataset.i].memo || ''; });
+}
+function slot(src, i, side, label) {
+  const d = `data-i="${i}" data-side="${side}"`;
+  return `<div>
+    <div class="slot ${side === 'b' ? 'after' : ''} ${src ? 'has' : ''}" ${d} data-src="camera">
+      <span class="tag">${label}</span>
+      ${src ? `<img src="${src}" alt="${label}">` : '📷 눌러서 촬영'}
+    </div>
+    <div class="btns">
+      <button type="button" class="cam" ${d} data-src="camera">📷 찍기</button>
+      <button type="button" ${d} data-src="album">🖼 앨범</button>
+    </div>
+  </div>`;
+}
+
+// 칸 또는 '찍기' → 카메라 바로 열기, '앨범' → 사진 고르기
+list.addEventListener('click', e => {
+  const s = e.target.closest('[data-src]');
+  if (!s) return;
+  target = { p: state.cur, i: +s.dataset.i, side: s.dataset.side };
+  const input = s.dataset.src === 'album' ? picker : camera;
+  input.value = '';
+  input.click();
+});
+list.addEventListener('input', e => {
+  if (e.target.tagName === 'TEXTAREA') { state.pages[state.cur][+e.target.dataset.i].memo = e.target.value; save(); }
+});
+
+// 사진을 긴 변 1280px JPEG로 줄여서 저장
+function onPick(input) {
+  const f = input.files[0];
+  if (!f || !target) return;
+  const t = target;
+  const url = URL.createObjectURL(f);
+  const img = new Image();
+  img.onload = () => {
+    const max = 1280, r = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    const pg = state.pages[t.p];
+    if (!pg) return;
+    const wasFull = pageFull(pg);
+    pg[t.i][t.side] = c.toDataURL('image/jpeg', 0.8);
+    save();
+    if (!wasFull && pageFull(pg) && t.p === state.cur) advance();
+    else render();
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('사진을 열 수 없습니다.'); };
+  img.src = url;
+}
+camera.addEventListener('change', () => onPick(camera));
+picker.addEventListener('change', () => onPick(picker));
+
+// 한 장이 다 차면 다음 장으로 (없으면 새 장을 만듦)
+function advance() {
+  const from = state.cur;
+  if (from === state.pages.length - 1) state.pages.push(blankPage());
+  state.cur = from + 1;
+  save(); render(); scrollTo(0, 0);
+  toast(`${from + 1}쪽 사진 4장 완료 → ${from + 2}쪽으로 넘어왔습니다.`, '돌아가기', () => { state.cur = from; save(); render(); });
+}
+function go(n) {
+  if (n < 0) return;
+  if (n >= state.pages.length) { if (pageEmpty(state.pages[state.cur])) return; state.pages.push(blankPage()); }
+  state.cur = n; save(); render(); scrollTo(0, 0);
+}
+document.getElementById('prev').onclick = () => go(state.cur - 1);
+document.getElementById('next').onclick = () => go(state.cur + 1);
+document.getElementById('addpage').onclick = () => { state.pages.push(blankPage()); go(state.pages.length - 1); };
+document.getElementById('delpage').onclick = () => ask(`${state.cur + 1}쪽을 지울까요? 사진과 설명이 모두 지워집니다.`, () => {
+  state.pages.splice(state.cur, 1);
+  if (!state.pages.length) state.pages.push(blankPage());
+  state.cur = Math.min(state.cur, state.pages.length - 1);
+  save(); render();
+});
+document.getElementById('reset').onclick = () => ask('모든 장을 지울까요? 되돌릴 수 없습니다.', () => {
+  state = { pages: [blankPage()], cur: 0 }; save(); render();
+});
+
+// 알림·확인창 (브라우저 alert/confirm 대신 화면 안에서)
+let toastTimer = null;
+function toast(msg, btnLabel, fn) {
+  const el = document.getElementById('toast'), b = document.getElementById('toastbtn');
+  document.getElementById('toastmsg').textContent = msg;
+  b.hidden = !btnLabel;
+  if (btnLabel) { b.textContent = btnLabel; b.onclick = () => { el.style.display = 'none'; fn(); }; }
+  el.style.display = 'flex';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.style.display = 'none'; }, btnLabel ? 6000 : 3500);
+}
+function ask(msg, fn) {
+  const d = document.getElementById('dlg');
+  document.getElementById('dlgmsg').textContent = msg;
+  d.style.display = 'flex';
+  document.getElementById('dlgno').onclick = () => { d.style.display = 'none'; };
+  document.getElementById('dlgok').onclick = () => { d.style.display = 'none'; fn(); };
+}
+
+// ===================== 내보내기 =====================
+// EXPORT-START
+const enc = new TextEncoder();
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u) { let c = ~0; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (~c) >>> 0; }
+// 압축 없는(STORE) zip. xlsx·hwpx 모두 zip 묶음이고, hwpx는 mimetype이 맨 앞·무압축이어야 함
+function makeZip(files) {
+  const parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), d = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(d);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(12, 0x21, true);
+    h.setUint32(14, crc, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(h.buffer), name, d);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(14, 0x21, true);
+    c.setUint32(16, crc, true); c.setUint32(20, d.length, true); c.setUint32(24, d.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    central.push(new Uint8Array(c.buffer), name);
+    off += 30 + name.length + d.length;
   }
+  const size = central.reduce((a, b) => a + b.length, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)]);
+}
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 
-  // 칸 또는 '찍기' → 카메라 바로 열기, '앨범' → 사진 고르기
-  list.addEventListener('click', e => {
-    const s = e.target.closest('[data-src]');
-    if (!s) return;
-    target = { i: +s.dataset.i, side: s.dataset.side };
-    const input = s.dataset.src === 'album' ? picker : camera;
-    input.value = '';
-    input.click();
-  });
-  list.addEventListener('input', e => {
-    if (e.target.tagName === 'TEXTAREA') { data[+e.target.dataset.i].memo = e.target.value; save(); }
-  });
+// pages: [ { no, cards: [ { no, memo, a: Uint8Array|null, b: Uint8Array|null } ] } ]  (사진은 4:3 JPEG)
+function buildXlsx(pages) {
+  const X = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const files = [], rows = [], merges = [], breaks = [], pics = [], media = [];
+  let r = 0;
+  const cell = (ref, st, text) => text == null ? `<c r="${ref}" s="${st}"/>` : `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${esc(text)}</t></is></c>`;
+  const row = (ht, cells) => { r++; rows.push(`<row r="${r}" ht="${ht}" customHeight="1">${cells(r)}</row>`); return r; };
+  for (const pg of pages) {
+    row(26, n => cell('A' + n, 1, `사진대장  ${pg.no}쪽`) + cell('B' + n, 1, null)); merges.push(`A${r}:B${r}`);
+    for (const c of pg.cards) {
+      row(20, n => cell('A' + n, 3, `NO. ${String(c.no).padStart(2, '0')}`) + cell('B' + n, 3, null)); merges.push(`A${r}:B${r}`);
+      const pr = row(176, n => cell('A' + n, 2, null) + cell('B' + n, 2, null));
+      [c.a, c.b].forEach((img, col) => { if (img) { media.push(img); pics.push({ col, row: pr - 1, id: media.length }); } });
+      row(48, n => cell('A' + n, 4, c.memo || '') + cell('B' + n, 4, null)); merges.push(`A${r}:B${r}`);
+    }
+    breaks.push(r);
+  }
+  breaks.pop();
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet ${X}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="16.5"/><cols><col min="1" max="2" width="45.7" customWidth="1"/></cols><sheetData>${rows.join('')}</sheetData>` +
+    (merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '') +
+    `<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>` +
+    (breaks.length ? `<rowBreaks count="${breaks.length}" manualBreakCount="${breaks.length}">${breaks.map(b => `<brk id="${b}" max="16383" man="1"/>`).join('')}</rowBreaks>` : '') +
+    (pics.length ? '<drawing r:id="rId1"/>' : '') + '</worksheet>';
+  const EMU = 9525, W = 300 * EMU, H = 225 * EMU;
+  const drawing = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+    pics.map(p => `<xdr:oneCellAnchor><xdr:from><xdr:col>${p.col}</xdr:col><xdr:colOff>${10 * EMU}</xdr:colOff><xdr:row>${p.row}</xdr:row><xdr:rowOff>${4 * EMU}</xdr:rowOff></xdr:from><xdr:ext cx="${W}" cy="${H}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${p.id + 1}" name="사진 ${p.id}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${p.id}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${W}" cy="${H}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`).join('') + '</xdr:wsDr>';
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="16"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><color rgb="FF1E3A5F"/><name val="맑은 고딕"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF9AA6B5"/></left><right style="thin"><color rgb="FF9AA6B5"/></right><top style="thin"><color rgb="FF9AA6B5"/></top><bottom style="thin"><color rgb="FF9AA6B5"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  files.push({ name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${pics.length ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : ''}</Types>` });
+  files.push({ name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` });
+  files.push({ name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook ${X}><sheets><sheet name="사진대장" sheetId="1" r:id="rId1"/></sheets></workbook>` });
+  files.push({ name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` });
+  files.push({ name: 'xl/styles.xml', data: styles });
+  files.push({ name: 'xl/worksheets/sheet1.xml', data: sheet });
+  if (pics.length) {
+    files.push({ name: 'xl/worksheets/_rels/sheet1.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>` });
+    files.push({ name: 'xl/drawings/drawing1.xml', data: drawing });
+    files.push({ name: 'xl/drawings/_rels/drawing1.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${media.map((m, k) => `<Relationship Id="rId${k + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${k + 1}.jpeg"/>`).join('')}</Relationships>` });
+    media.forEach((m, k) => files.push({ name: `xl/media/image${k + 1}.jpeg`, data: m }));
+  }
+  return makeZip(files);
+}
 
-  // 사진을 긴 변 1280px JPEG로 줄여서 저장 공간 절약
-  function onPick(input) {
-    const f = input.files[0];
-    if (!f || !target) return;
-    const url = URL.createObjectURL(f);
+// 한글(HWPX): 빈 한글 문서 뼈대(머리글·용지설정)에 문단과 그림을 채움. 한 쪽 = 제목 + 2칸, 쪽마다 쪽 나눔
+const HWPX_HEADER = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?>\u003chh:head xmlns:ha=\"http://www.hancom.co.kr/hwpml/2011/app\" xmlns:hp=\"http://www.hancom.co.kr/hwpml/2011/paragraph\" xmlns:hp10=\"http://www.hancom.co.kr/hwpml/2016/paragraph\" xmlns:hs=\"http://www.hancom.co.kr/hwpml/2011/section\" xmlns:hc=\"http://www.hancom.co.kr/hwpml/2011/core\" xmlns:hh=\"http://www.hancom.co.kr/hwpml/2011/head\" xmlns:hhs=\"http://www.hancom.co.kr/hwpml/2011/history\" xmlns:hm=\"http://www.hancom.co.kr/hwpml/2011/master-page\" xmlns:hpf=\"http://www.hancom.co.kr/schema/2011/hpf\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:opf=\"http://www.idpf.org/2007/opf/\" xmlns:ooxmlchart=\"http://www.hancom.co.kr/hwpml/2016/ooxmlchart\" xmlns:hwpunitchar=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\" xmlns:epub=\"http://www.idpf.org/2007/ops\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" version=\"1.5\" secCnt=\"1\">\u003chh:beginNum page=\"1\" footnote=\"1\" endnote=\"1\" pic=\"1\" tbl=\"1\" equation=\"1\"/>\u003chh:refList>\u003chh:fontfaces itemCnt=\"7\">\u003chh:fontface lang=\"HANGUL\" fontCnt=\"2\">\u003chh:font id=\"0\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\">\u003chh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>\u003c/hh:font>\u003chh:font id=\"1\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\">\u003chh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>\u003c/hh:font>\u003c/hh:fontface>\u003chh:fontface lang=\"LATIN\" fontCnt=\"2\">\u003chh:font id=\"0\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\">\u003chh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>\u003c/hh:font>\u003chh:font id=\"1\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\">\u003chh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>\u003c/hh:font>\u003c/hh:fontface>\u003chh:fontface lang=\"HANJA\" fontCnt=\"2\">\u003chh:font id=\"0\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\">\u003chh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>\u003c/hh:font>\u003chh:font id=\"1\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\">\u003chh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>\u003c/hh:font>\u003c/hh:fontface>\u003chh:fontface lang=\"JAPANESE\" fontCnt=\"2\">\u003chh:font id=\"0\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\">\u003chh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>\u003c/hh:font>\u003chh:font id=\"1\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\">\u003chh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>\u003c/hh:font>\u003c/hh:fontface>\u003chh:fontface lang=\"OTHER\" fontCnt=\"2\">\u003chh:font id=\"0\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\">\u003chh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>\u003c/hh:font>\u003chh:font id=\"1\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\">\u003chh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>\u003c/hh:font>\u003c/hh:fontface>\u003chh:fontface lang=\"SYMBOL\" fontCnt=\"2\">\u003chh:font id=\"0\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\">\u003chh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>\u003c/hh:font>\u003chh:font id=\"1\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\">\u003chh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>\u003c/hh:font>\u003c/hh:fontface>\u003chh:fontface lang=\"USER\" fontCnt=\"2\">\u003chh:font id=\"0\" face=\"함초롬돋움\" type=\"TTF\" isEmbedded=\"0\">\u003chh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>\u003c/hh:font>\u003chh:font id=\"1\" face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\">\u003chh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>\u003c/hh:font>\u003c/hh:fontface>\u003c/hh:fontfaces>\u003chh:borderFills itemCnt=\"2\">\u003chh:borderFill id=\"1\" threeD=\"0\" shadow=\"0\" centerLine=\"NONE\" breakCellSeparateLine=\"0\">\u003chh:slash type=\"NONE\" Crooked=\"0\" isCounter=\"0\"/>\u003chh:backSlash type=\"NONE\" Crooked=\"0\" isCounter=\"0\"/>\u003chh:leftBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/>\u003chh:rightBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/>\u003chh:topBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/>\u003chh:bottomBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/>\u003chh:diagonal type=\"SOLID\" width=\"0.1 mm\" color=\"#000000\"/>\u003c/hh:borderFill>\u003chh:borderFill id=\"2\" threeD=\"0\" shadow=\"0\" centerLine=\"NONE\" breakCellSeparateLine=\"0\">\u003chh:slash type=\"NONE\" Crooked=\"0\" isCounter=\"0\"/>\u003chh:backSlash type=\"NONE\" Crooked=\"0\" isCounter=\"0\"/>\u003chh:leftBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/>\u003chh:rightBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/>\u003chh:topBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/>\u003chh:bottomBorder type=\"NONE\" width=\"0.1 mm\" color=\"#000000\"/>\u003chh:diagonal type=\"SOLID\" width=\"0.1 mm\" color=\"#000000\"/>\u003chc:fillBrush>\u003chc:winBrush faceColor=\"none\" hatchColor=\"#999999\" alpha=\"0\"/>\u003c/hc:fillBrush>\u003c/hh:borderFill>\u003c/hh:borderFills>\u003chh:charProperties itemCnt=\"8\">\u003chh:charPr id=\"0\" height=\"1000\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\">\u003chh:fontRef hangul=\"1\" latin=\"1\" hanja=\"1\" japanese=\"1\" other=\"1\" symbol=\"1\" user=\"1\"/>\u003chh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/>\u003chh:strikeout shape=\"NONE\" color=\"#000000\"/>\u003chh:outline type=\"NONE\"/>\u003chh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/>\u003c/hh:charPr>\u003chh:charPr id=\"1\" height=\"1000\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\">\u003chh:fontRef hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/>\u003chh:strikeout shape=\"NONE\" color=\"#000000\"/>\u003chh:outline type=\"NONE\"/>\u003chh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/>\u003c/hh:charPr>\u003chh:charPr id=\"2\" height=\"900\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\">\u003chh:fontRef hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/>\u003chh:strikeout shape=\"NONE\" color=\"#000000\"/>\u003chh:outline type=\"NONE\"/>\u003chh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/>\u003c/hh:charPr>\u003chh:charPr id=\"3\" height=\"900\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\">\u003chh:fontRef hangul=\"1\" latin=\"1\" hanja=\"1\" japanese=\"1\" other=\"1\" symbol=\"1\" user=\"1\"/>\u003chh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/>\u003chh:strikeout shape=\"NONE\" color=\"#000000\"/>\u003chh:outline type=\"NONE\"/>\u003chh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/>\u003c/hh:charPr>\u003chh:charPr id=\"4\" height=\"900\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\">\u003chh:fontRef hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:spacing hangul=\"-5\" latin=\"-5\" hanja=\"-5\" japanese=\"-5\" other=\"-5\" symbol=\"-5\" user=\"-5\"/>\u003chh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/>\u003chh:strikeout shape=\"NONE\" color=\"#000000\"/>\u003chh:outline type=\"NONE\"/>\u003chh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/>\u003c/hh:charPr>\u003chh:charPr id=\"5\" height=\"1600\" textColor=\"#2E74B5\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\">\u003chh:fontRef hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/>\u003chh:strikeout shape=\"NONE\" color=\"#000000\"/>\u003chh:outline type=\"NONE\"/>\u003chh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/>\u003c/hh:charPr>\u003chh:charPr id=\"6\" height=\"1100\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\">\u003chh:fontRef hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/>\u003chh:strikeout shape=\"NONE\" color=\"#000000\"/>\u003chh:outline type=\"NONE\"/>\u003chh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/>\u003c/hh:charPr>\u003chh:charPr id=\"7\" height=\"1600\" textColor=\"#000000\" shadeColor=\"none\" useFontSpace=\"0\" useKerning=\"0\" symMark=\"NONE\" borderFillIDRef=\"2\">\u003chh:fontRef hangul=\"1\" latin=\"1\" hanja=\"1\" japanese=\"1\" other=\"1\" symbol=\"1\" user=\"1\"/>\u003chh:ratio hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:spacing hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:relSz hangul=\"100\" latin=\"100\" hanja=\"100\" japanese=\"100\" other=\"100\" symbol=\"100\" user=\"100\"/>\u003chh:offset hangul=\"0\" latin=\"0\" hanja=\"0\" japanese=\"0\" other=\"0\" symbol=\"0\" user=\"0\"/>\u003chh:bold/>\u003chh:underline type=\"NONE\" shape=\"SOLID\" color=\"#000000\"/>\u003chh:strikeout shape=\"NONE\" color=\"#000000\"/>\u003chh:outline type=\"NONE\"/>\u003chh:shadow type=\"NONE\" color=\"#C0C0C0\" offsetX=\"10\" offsetY=\"10\"/>\u003c/hh:charPr>\u003c/hh:charProperties>\u003chh:tabProperties itemCnt=\"3\">\u003chh:tabPr id=\"0\" autoTabLeft=\"0\" autoTabRight=\"0\"/>\u003chh:tabPr id=\"1\" autoTabLeft=\"1\" autoTabRight=\"0\"/>\u003chh:tabPr id=\"2\" autoTabLeft=\"0\" autoTabRight=\"1\"/>\u003c/hh:tabProperties>\u003chh:numberings itemCnt=\"1\">\u003chh:numbering id=\"1\" start=\"0\">\u003chh:paraHead start=\"1\" level=\"1\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"DIGIT\" charPrIDRef=\"4294967295\" checkable=\"0\">^1.\u003c/hh:paraHead>\u003chh:paraHead start=\"1\" level=\"2\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"HANGUL_SYLLABLE\" charPrIDRef=\"4294967295\" checkable=\"0\">^2.\u003c/hh:paraHead>\u003chh:paraHead start=\"1\" level=\"3\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"DIGIT\" charPrIDRef=\"4294967295\" checkable=\"0\">^3)\u003c/hh:paraHead>\u003chh:paraHead start=\"1\" level=\"4\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"HANGUL_SYLLABLE\" charPrIDRef=\"4294967295\" checkable=\"0\">^4)\u003c/hh:paraHead>\u003chh:paraHead start=\"1\" level=\"5\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"DIGIT\" charPrIDRef=\"4294967295\" checkable=\"0\">(^5)\u003c/hh:paraHead>\u003chh:paraHead start=\"1\" level=\"6\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"HANGUL_SYLLABLE\" charPrIDRef=\"4294967295\" checkable=\"0\">(^6)\u003c/hh:paraHead>\u003chh:paraHead start=\"1\" level=\"7\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"CIRCLED_DIGIT\" charPrIDRef=\"4294967295\" checkable=\"1\">^7\u003c/hh:paraHead>\u003chh:paraHead start=\"1\" level=\"8\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"CIRCLED_HANGUL_SYLLABLE\" charPrIDRef=\"4294967295\" checkable=\"1\">^8\u003c/hh:paraHead>\u003chh:paraHead start=\"1\" level=\"9\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"HANGUL_JAMO\" charPrIDRef=\"4294967295\" checkable=\"0\"/>\u003chh:paraHead start=\"1\" level=\"10\" align=\"LEFT\" useInstWidth=\"1\" autoIndent=\"1\" widthAdjust=\"0\" textOffsetType=\"PERCENT\" textOffset=\"50\" numFormat=\"ROMAN_SMALL\" charPrIDRef=\"4294967295\" checkable=\"1\"/>\u003c/hh:numbering>\u003c/hh:numberings>\u003chh:paraProperties itemCnt=\"21\">\u003chh:paraPr id=\"0\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"1\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"1500\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"3000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"2\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chh:heading type=\"OUTLINE\" idRef=\"0\" level=\"0\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"1000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"2000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"3\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chh:heading type=\"OUTLINE\" idRef=\"0\" level=\"1\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"2000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"4000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"4\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chh:heading type=\"OUTLINE\" idRef=\"0\" level=\"2\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"3000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"6000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"5\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chh:heading type=\"OUTLINE\" idRef=\"0\" level=\"3\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"4000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"8000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"6\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chh:heading type=\"OUTLINE\" idRef=\"0\" level=\"4\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"5000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"10000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"7\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chh:heading type=\"OUTLINE\" idRef=\"0\" level=\"5\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"6000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"12000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"8\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chh:heading type=\"OUTLINE\" idRef=\"0\" level=\"6\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"7000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"14000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"9\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"150\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"150\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"10\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"-1310\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"130\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"-2620\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"130\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"11\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"LEFT\" vertical=\"BASELINE\"/>\u003chh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"130\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"130\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"12\" tabPrIDRef=\"1\" condense=\"20\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"LEFT\" vertical=\"BASELINE\"/>\u003chh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"1200\" unit=\"HWPUNIT\"/>\u003chc:next value=\"300\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"2400\" unit=\"HWPUNIT\"/>\u003chc:next value=\"600\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"13\" tabPrIDRef=\"2\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"LEFT\" vertical=\"BASELINE\"/>\u003chh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"700\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"1400\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"14\" tabPrIDRef=\"2\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"LEFT\" vertical=\"BASELINE\"/>\u003chh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"1100\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"700\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"2200\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"1400\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"15\" tabPrIDRef=\"2\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"LEFT\" vertical=\"BASELINE\"/>\u003chh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"2200\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"700\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"4400\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"1400\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"16\" tabPrIDRef=\"1\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/paragraph\">\u003chh:heading type=\"OUTLINE\" idRef=\"0\" level=\"8\"/>\u003c/hp:case>\u003chp:default>\u003chh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"9000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"18000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"17\" tabPrIDRef=\"1\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/paragraph\">\u003chh:heading type=\"OUTLINE\" idRef=\"0\" level=\"9\"/>\u003c/hp:case>\u003chp:default>\u003chh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"10000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"20000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"18\" tabPrIDRef=\"1\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/paragraph\">\u003chh:heading type=\"OUTLINE\" idRef=\"0\" level=\"7\"/>\u003c/hp:case>\u003chp:default>\u003chh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"8000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"16000\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"19\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"JUSTIFY\" vertical=\"BASELINE\"/>\u003chh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"KEEP_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"800\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"150\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"1600\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"150\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003chh:paraPr id=\"20\" tabPrIDRef=\"0\" condense=\"0\" fontLineHeight=\"0\" snapToGrid=\"1\" suppressLineNumbers=\"0\" checked=\"0\" textDir=\"LTR\">\u003chh:align horizontal=\"CENTER\" vertical=\"BASELINE\"/>\u003chh:heading type=\"NONE\" idRef=\"0\" level=\"0\"/>\u003chh:breakSetting breakLatinWord=\"KEEP_WORD\" breakNonLatinWord=\"BREAK_WORD\" widowOrphan=\"0\" keepWithNext=\"0\" keepLines=\"0\" pageBreakBefore=\"0\" lineWrap=\"BREAK\"/>\u003chh:autoSpacing eAsianEng=\"0\" eAsianNum=\"0\"/>\u003chp:switch>\u003chp:case hp:required-namespace=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\">\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:case>\u003chp:default>\u003chh:margin>\u003chc:intent value=\"0\" unit=\"HWPUNIT\"/>\u003chc:left value=\"0\" unit=\"HWPUNIT\"/>\u003chc:right value=\"0\" unit=\"HWPUNIT\"/>\u003chc:prev value=\"0\" unit=\"HWPUNIT\"/>\u003chc:next value=\"0\" unit=\"HWPUNIT\"/>\u003c/hh:margin>\u003chh:lineSpacing type=\"PERCENT\" value=\"160\" unit=\"HWPUNIT\"/>\u003c/hp:default>\u003c/hp:switch>\u003chh:border borderFillIDRef=\"2\" offsetLeft=\"0\" offsetRight=\"0\" offsetTop=\"0\" offsetBottom=\"0\" connect=\"0\" ignoreMargin=\"0\"/>\u003c/hh:paraPr>\u003c/hh:paraProperties>\u003chh:styles itemCnt=\"23\">\u003chh:style id=\"0\" type=\"PARA\" name=\"바탕글\" engName=\"Normal\" paraPrIDRef=\"0\" charPrIDRef=\"0\" nextStyleIDRef=\"0\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"1\" type=\"PARA\" name=\"본문\" engName=\"Body\" paraPrIDRef=\"1\" charPrIDRef=\"0\" nextStyleIDRef=\"1\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"2\" type=\"PARA\" name=\"개요 1\" engName=\"Outline 1\" paraPrIDRef=\"2\" charPrIDRef=\"0\" nextStyleIDRef=\"2\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"3\" type=\"PARA\" name=\"개요 2\" engName=\"Outline 2\" paraPrIDRef=\"3\" charPrIDRef=\"0\" nextStyleIDRef=\"3\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"4\" type=\"PARA\" name=\"개요 3\" engName=\"Outline 3\" paraPrIDRef=\"4\" charPrIDRef=\"0\" nextStyleIDRef=\"4\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"5\" type=\"PARA\" name=\"개요 4\" engName=\"Outline 4\" paraPrIDRef=\"5\" charPrIDRef=\"0\" nextStyleIDRef=\"5\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"6\" type=\"PARA\" name=\"개요 5\" engName=\"Outline 5\" paraPrIDRef=\"6\" charPrIDRef=\"0\" nextStyleIDRef=\"6\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"7\" type=\"PARA\" name=\"개요 6\" engName=\"Outline 6\" paraPrIDRef=\"7\" charPrIDRef=\"0\" nextStyleIDRef=\"7\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"8\" type=\"PARA\" name=\"개요 7\" engName=\"Outline 7\" paraPrIDRef=\"8\" charPrIDRef=\"0\" nextStyleIDRef=\"8\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"9\" type=\"PARA\" name=\"개요 8\" engName=\"Outline 8\" paraPrIDRef=\"18\" charPrIDRef=\"0\" nextStyleIDRef=\"9\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"10\" type=\"PARA\" name=\"개요 9\" engName=\"Outline 9\" paraPrIDRef=\"16\" charPrIDRef=\"0\" nextStyleIDRef=\"10\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"11\" type=\"PARA\" name=\"개요 10\" engName=\"Outline 10\" paraPrIDRef=\"17\" charPrIDRef=\"0\" nextStyleIDRef=\"11\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"12\" type=\"CHAR\" name=\"쪽 번호\" engName=\"Page Number\" paraPrIDRef=\"0\" charPrIDRef=\"1\" nextStyleIDRef=\"0\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"13\" type=\"CHAR\" name=\"줄 번호\" engName=\"Line Number\" paraPrIDRef=\"0\" charPrIDRef=\"0\" nextStyleIDRef=\"0\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"14\" type=\"PARA\" name=\"머리말\" engName=\"Header\" paraPrIDRef=\"9\" charPrIDRef=\"2\" nextStyleIDRef=\"14\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"15\" type=\"PARA\" name=\"각주\" engName=\"Footnote\" paraPrIDRef=\"10\" charPrIDRef=\"3\" nextStyleIDRef=\"15\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"16\" type=\"PARA\" name=\"미주\" engName=\"Endnote\" paraPrIDRef=\"10\" charPrIDRef=\"3\" nextStyleIDRef=\"16\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"17\" type=\"PARA\" name=\"메모\" engName=\"Memo\" paraPrIDRef=\"11\" charPrIDRef=\"4\" nextStyleIDRef=\"17\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"18\" type=\"PARA\" name=\"차례 제목\" engName=\"TOC Heading\" paraPrIDRef=\"12\" charPrIDRef=\"5\" nextStyleIDRef=\"18\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"19\" type=\"PARA\" name=\"차례 1\" engName=\"TOC 1\" paraPrIDRef=\"13\" charPrIDRef=\"6\" nextStyleIDRef=\"19\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"20\" type=\"PARA\" name=\"차례 2\" engName=\"TOC 2\" paraPrIDRef=\"14\" charPrIDRef=\"6\" nextStyleIDRef=\"20\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"21\" type=\"PARA\" name=\"차례 3\" engName=\"TOC 3\" paraPrIDRef=\"15\" charPrIDRef=\"6\" nextStyleIDRef=\"21\" langID=\"1042\" lockForm=\"0\"/>\u003chh:style id=\"22\" type=\"PARA\" name=\"캡션\" engName=\"Caption\" paraPrIDRef=\"19\" charPrIDRef=\"0\" nextStyleIDRef=\"22\" langID=\"1042\" lockForm=\"0\"/>\u003c/hh:styles>\u003c/hh:refList>\u003chh:compatibleDocument targetProgram=\"HWP201X\">\u003chh:layoutCompatibility/>\u003c/hh:compatibleDocument>\u003chh:docOption>\u003chh:linkinfo path=\"\" pageInherit=\"0\" footnoteInherit=\"0\"/>\u003c/hh:docOption>\u003chh:metaTag>{\"name\":\"\"}\u003c/hh:metaTag>\u003chh:trackchageConfig flags=\"56\"/>\u003c/hh:head>";
+const HWPX_SEC_HEAD = "\u003c?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\" ?>\u003chs:sec xmlns:ha=\"http://www.hancom.co.kr/hwpml/2011/app\" xmlns:hp=\"http://www.hancom.co.kr/hwpml/2011/paragraph\" xmlns:hp10=\"http://www.hancom.co.kr/hwpml/2016/paragraph\" xmlns:hs=\"http://www.hancom.co.kr/hwpml/2011/section\" xmlns:hc=\"http://www.hancom.co.kr/hwpml/2011/core\" xmlns:hh=\"http://www.hancom.co.kr/hwpml/2011/head\" xmlns:hhs=\"http://www.hancom.co.kr/hwpml/2011/history\" xmlns:hm=\"http://www.hancom.co.kr/hwpml/2011/master-page\" xmlns:hpf=\"http://www.hancom.co.kr/schema/2011/hpf\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:opf=\"http://www.idpf.org/2007/opf/\" xmlns:ooxmlchart=\"http://www.hancom.co.kr/hwpml/2016/ooxmlchart\" xmlns:hwpunitchar=\"http://www.hancom.co.kr/hwpml/2016/HwpUnitChar\" xmlns:epub=\"http://www.idpf.org/2007/ops\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\">";
+const HWPX_SECPR = "\u003chp:run charPrIDRef=\"0\">\u003chp:secPr id=\"\" textDirection=\"HORIZONTAL\" spaceColumns=\"1134\" tabStop=\"8000\" tabStopVal=\"4000\" tabStopUnit=\"HWPUNIT\" outlineShapeIDRef=\"1\" memoShapeIDRef=\"0\" textVerticalWidthHead=\"0\" masterPageCnt=\"0\">\u003chp:grid lineGrid=\"0\" charGrid=\"0\" wonggojiFormat=\"0\"/>\u003chp:startNum pageStartsOn=\"BOTH\" page=\"0\" pic=\"0\" tbl=\"0\" equation=\"0\"/>\u003chp:visibility hideFirstHeader=\"0\" hideFirstFooter=\"0\" hideFirstMasterPage=\"0\" border=\"SHOW_ALL\" fill=\"SHOW_ALL\" hideFirstPageNum=\"0\" hideFirstEmptyLine=\"0\" showLineNumber=\"0\"/>\u003chp:lineNumberShape restartType=\"0\" countBy=\"0\" distance=\"0\" startNumber=\"0\"/>\u003chp:pagePr landscape=\"WIDELY\" width=\"59528\" height=\"84186\" gutterType=\"LEFT_ONLY\">\u003chp:margin header=\"4252\" footer=\"4252\" gutter=\"0\" left=\"8504\" right=\"8504\" top=\"5668\" bottom=\"4252\"/>\u003c/hp:pagePr>\u003chp:footNotePr>\u003chp:autoNumFormat type=\"DIGIT\" userChar=\"\" prefixChar=\"\" suffixChar=\")\" supscript=\"0\"/>\u003chp:noteLine length=\"-1\" type=\"SOLID\" width=\"0.12 mm\" color=\"#000000\"/>\u003chp:noteSpacing betweenNotes=\"283\" belowLine=\"567\" aboveLine=\"850\"/>\u003chp:numbering type=\"CONTINUOUS\" newNum=\"1\"/>\u003chp:placement place=\"EACH_COLUMN\" beneathText=\"0\"/>\u003c/hp:footNotePr>\u003chp:endNotePr>\u003chp:autoNumFormat type=\"DIGIT\" userChar=\"\" prefixChar=\"\" suffixChar=\")\" supscript=\"0\"/>\u003chp:noteLine length=\"14692344\" type=\"SOLID\" width=\"0.12 mm\" color=\"#000000\"/>\u003chp:noteSpacing betweenNotes=\"0\" belowLine=\"567\" aboveLine=\"850\"/>\u003chp:numbering type=\"CONTINUOUS\" newNum=\"1\"/>\u003chp:placement place=\"END_OF_DOCUMENT\" beneathText=\"0\"/>\u003c/hp:endNotePr>\u003chp:pageBorderFill type=\"BOTH\" borderFillIDRef=\"1\" textBorder=\"PAPER\" headerInside=\"0\" footerInside=\"0\" fillArea=\"PAPER\">\u003chp:offset left=\"1417\" right=\"1417\" top=\"1417\" bottom=\"1417\"/>\u003c/hp:pageBorderFill>\u003chp:pageBorderFill type=\"EVEN\" borderFillIDRef=\"1\" textBorder=\"PAPER\" headerInside=\"0\" footerInside=\"0\" fillArea=\"PAPER\">\u003chp:offset left=\"1417\" right=\"1417\" top=\"1417\" bottom=\"1417\"/>\u003c/hp:pageBorderFill>\u003chp:pageBorderFill type=\"ODD\" borderFillIDRef=\"1\" textBorder=\"PAPER\" headerInside=\"0\" footerInside=\"0\" fillArea=\"PAPER\">\u003chp:offset left=\"1417\" right=\"1417\" top=\"1417\" bottom=\"1417\"/>\u003c/hp:pageBorderFill>\u003c/hp:secPr>\u003chp:ctrl>\u003chp:colPr id=\"\" type=\"NEWSPAPER\" layout=\"LEFT\" colCount=\"1\" sameSz=\"1\" sameGap=\"0\"/>\u003c/hp:ctrl>\u003c/hp:run>";
+function buildHwpx(pages) {
+  const media = [];
+  let pid = 0, oid = 1000;
+  const para = (pPr, runs, pageBreak) => `<hp:p id="${pid++}" paraPrIDRef="${pPr}" styleIDRef="0" pageBreak="${pageBreak ? 1 : 0}" columnBreak="0" merged="0">${runs}</hp:p>`;
+  const text = (t, cPr = 0) => `<hp:run charPrIDRef="${cPr}"><hp:t>${esc(t)}</hp:t></hp:run>`;
+  const W = 20800, H = 15600; // 약 73mm × 55mm (4:3)
+  const M = 'e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"';
+  const pic = ref => {
+    const id = oid++;
+    return `<hp:run charPrIDRef="0"><hp:pic id="${id}" zOrder="${id - 1000}" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${id}" reverse="0"><hp:offset x="0" y="0"/><hp:orgSz width="${W}" height="${H}"/><hp:curSz width="${W}" height="${H}"/><hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="${W / 2}" centerY="${H / 2}" rotateimage="1"/><hp:renderingInfo><hc:transMatrix ${M}/><hc:scaMatrix ${M}/><hc:rotMatrix ${M}/></hp:renderingInfo><hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="${W}" y="0"/><hc:pt2 x="${W}" y="${H}"/><hc:pt3 x="0" y="${H}"/></hp:imgRect><hp:imgClip left="0" right="${W}" top="0" bottom="${H}"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:imgDim dimwidth="${W}" dimheight="${H}"/><hc:img binaryItemIDRef="${ref}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/><hp:effects/><hp:sz width="${W}" widthRelTo="ABSOLUTE" height="${H}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment/></hp:pic><hp:t/></hp:run>`;
+  };
+  const body = [];
+  pages.forEach((pg, k) => {
+    const title = text(`사진대장  ${pg.no}쪽`, 7);
+    body.push(k === 0 ? para(20, HWPX_SECPR + title) : para(20, title, true));
+    for (const c of pg.cards) {
+      body.push(para(0, text(`NO. ${String(c.no).padStart(2, '0')}`)));
+      const runs = [c.a, c.b].map(img => {
+        if (!img) return text('(사진 없음)');
+        media.push(img); return pic(`image${media.length}`);
+      });
+      body.push(para(20, runs[0] + text('  ') + runs[1]));
+      const lines = String(c.memo || '').split(/\r?\n/);
+      body.push(para(0, `<hp:run charPrIDRef="0"><hp:t>${lines.map(esc).join('<hp:lineBreak/>')}</hp:t></hp:run>`));
+      body.push(para(0, text('')));
+    }
+  });
+  const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const hpf = `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><opf:package xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hp10="http://www.hancom.co.kr/hwpml/2016/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hhs="http://www.hancom.co.kr/hwpml/2011/history" xmlns:hm="http://www.hancom.co.kr/hwpml/2011/master-page" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf/" xmlns:ooxmlchart="http://www.hancom.co.kr/hwpml/2016/ooxmlchart" xmlns:hwpunitchar="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar" xmlns:epub="http://www.idpf.org/2007/ops" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" version="" unique-identifier="" id=""><opf:metadata><opf:title>사진대장</opf:title><opf:language>ko</opf:language><opf:meta name="creator" content="text">사진대장 앱</opf:meta><opf:meta name="CreatedDate" content="text">${now}</opf:meta><opf:meta name="ModifiedDate" content="text">${now}</opf:meta></opf:metadata><opf:manifest><opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>${media.map((m, k) => `<opf:item id="image${k + 1}" href="BinData/image${k + 1}.jpg" media-type="image/jpeg" isEmbeded="1"/>`).join('')}<opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/><opf:item id="settings" href="settings.xml" media-type="application/xml"/></opf:manifest><opf:spine><opf:itemref idref="header" linear="yes"/><opf:itemref idref="section0" linear="yes"/></opf:spine></opf:package>`;
+  const files = [
+    { name: 'mimetype', data: 'application/hwp+zip' },
+    { name: 'version.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="1" buildNumber="0" os="1" xmlVersion="1.5" application="Hancom Office Hangul" appVersion="13, 0, 0, 1408 WIN32LEWindows_10"/>' },
+    { name: 'Contents/header.xml', data: HWPX_HEADER },
+    { name: 'Contents/section0.xml', data: HWPX_SEC_HEAD + body.join('') + '</hs:sec>' },
+    { name: 'Preview/PrvText.txt', data: '사진대장' },
+    { name: 'settings.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"><ha:CaretPosition listIDRef="0" paraIDRef="0" pos="0"/></ha:HWPApplicationSetting>' },
+    { name: 'META-INF/container.rdf', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about=""><ns0:hasPart xmlns:ns0="http://www.hancom.co.kr/hwpml/2016/meta/pkg#" rdf:resource="Contents/header.xml"/></rdf:Description><rdf:Description rdf:about="Contents/header.xml"><rdf:type rdf:resource="http://www.hancom.co.kr/hwpml/2016/meta/pkg#HeaderFile"/></rdf:Description><rdf:Description rdf:about=""><ns0:hasPart xmlns:ns0="http://www.hancom.co.kr/hwpml/2016/meta/pkg#" rdf:resource="Contents/section0.xml"/></rdf:Description><rdf:Description rdf:about="Contents/section0.xml"><rdf:type rdf:resource="http://www.hancom.co.kr/hwpml/2016/meta/pkg#SectionFile"/></rdf:Description><rdf:Description rdf:about=""><rdf:type rdf:resource="http://www.hancom.co.kr/hwpml/2016/meta/pkg#Document"/></rdf:Description></rdf:RDF>' },
+    { name: 'Contents/content.hpf', data: hpf },
+    { name: 'META-INF/container.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf"><ocf:rootfiles><ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/><ocf:rootfile full-path="Preview/PrvText.txt" media-type="text/plain"/><ocf:rootfile full-path="META-INF/container.rdf" media-type="application/rdf+xml"/></ocf:rootfiles></ocf:container>' },
+    { name: 'META-INF/manifest.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>' },
+  ];
+  media.forEach((m, k) => files.push({ name: `BinData/image${k + 1}.jpg`, data: m }));
+  return makeZip(files);
+}
+// EXPORT-END
+
+// 저장된 사진을 4:3(1200×900)으로 잘라 JPEG 바이트로
+function toJpeg43(src) {
+  return new Promise(res => {
+    if (!src) return res(null);
     const img = new Image();
     img.onload = () => {
-      const max = 1280, r = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      data[target.i][target.side] = c.toDataURL('image/jpeg', 0.8);
-      URL.revokeObjectURL(url);
-      save(); render();
+      const W = 1200, H = 900, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const r = Math.max(W / img.width, H / img.height), w = img.width * r, h = img.height * r;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+      g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+      const b64 = c.toDataURL('image/jpeg', 0.85).split(',')[1], bin = atob(b64), u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      res(u);
     };
-    img.onerror = () => { URL.revokeObjectURL(url); alert('사진을 열 수 없습니다.'); };
-    img.src = url;
-  }
-  picker.addEventListener('change', () => onPick(picker));
-  camera.addEventListener('change', () => onPick(camera));
-
-  document.getElementById('reset').onclick = () => {
-    if (!confirm('4칸 모두 지울까요?')) return;
-    data = Array.from({ length: COUNT }, () => ({ a: '', b: '', memo: '' }));
-    save(); render();
-  };
-
-  render();
-
-  // ---------- 홈 화면 설치 안내 ----------
-  const box = document.getElementById('install');
-  const ua = navigator.userAgent;
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  let deferred = null;
-
-  function show(html) { box.innerHTML = html; box.style.display = 'block'; }
-  function closeBtn() { return '<button class="close" id="later">나중에</button>'; }
-  box.addEventListener('click', e => {
-    if (e.target.id === 'later') { box.style.display = 'none'; try { localStorage.setItem('install-later', Date.now()); } catch (_) {} }
-    if (e.target.id === 'go' && deferred) {
-      deferred.prompt();
-      deferred.userChoice.finally(() => { deferred = null; box.style.display = 'none'; });
-    }
+    img.onerror = () => res(null);
+    img.src = src;
   });
+}
+async function collect() {
+  const out = [];
+  for (let p = 0; p < state.pages.length; p++) {
+    const pg = state.pages[p];
+    if (pageEmpty(pg)) continue;
+    const cards = [];
+    for (let i = 0; i < pg.length; i++) cards.push({ no: p * PER_PAGE + i + 1, memo: pg[i].memo, a: await toJpeg43(pg[i].a), b: await toJpeg43(pg[i].b) });
+    out.push({ no: p + 1, cards });
+  }
+  return out;
+}
+const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`; };
 
-  let later = 0; try { later = +localStorage.getItem('install-later') || 0; } catch (_) {}
-  // '나중에'를 누르면 하루 동안 안내를 숨김 (카톡 전환은 항상)
-  if (!standalone && (Date.now() - later > 864e5 || /KAKAOTALK/i.test(ua))) {
-    if (/KAKAOTALK/i.test(ua)) {
-      // 카톡 안 브라우저에서는 홈 화면 추가가 안 되므로 기본 브라우저로 자동 전환
-      location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
-      show('<b>잠깐만요</b><br>카톡 안에서는 앱으로 저장할 수 없어서 인터넷 앱으로 다시 엽니다.<br>안 넘어가면 오른쪽 위 <b>⋮ → 다른 브라우저로 열기</b>를 눌러 주세요.' + closeBtn());
-    } else if (/iPhone|iPad/i.test(ua)) {
-      show('<b>바탕화면에 앱으로 저장하기</b><br>아래쪽 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b>를 누르세요.' + closeBtn());
-    } else {
-      // 크롬·삼성 인터넷: 설치 버튼을 누르면 바로 설치 창이 뜸
-      addEventListener('beforeinstallprompt', e => {
-        e.preventDefault(); deferred = e;
-        show('<b>바탕화면에 앱으로 저장하기</b><br>버튼 하나로 설치됩니다. 다음부터는 아이콘만 누르세요.<button id="go">바탕화면에 추가</button>' + closeBtn());
-      });
-      // 설치 창이 안 뜨는 브라우저용 안내 (3초 뒤)
-      setTimeout(() => {
-        if (!deferred && box.style.display !== 'block')
-          show('<b>바탕화면에 앱으로 저장하기</b><br>오른쪽 위 메뉴 <b>⋮</b> → <b>홈 화면에 추가</b> (삼성 인터넷은 <b>≡ → 현재 페이지 추가 → 홈 화면</b>)' + closeBtn());
-      }, 3000);
+// 파일 저장: claude.ai 페이지 안이면 그쪽 저장 기능, 아니면 일반 다운로드
+let dl = null;
+if (window.claude && window.claude.use) window.claude.use('downloads').then(x => { dl = x; }).catch(() => {});
+const blobToB64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+async function saveFile(name, blob) {
+  if (window.AndroidApp) {
+    // 안드로이드 앱(APK) 안: 폰의 다운로드/사진대장 폴더에 저장하고 카톡 등으로 보낼 수 있게
+    const r = window.AndroidApp.saveFile(name, await blobToB64(blob));
+    if (r && r !== 'error') toast('다운로드 > 사진대장 폴더에 저장했습니다.', '보내기', () => window.AndroidApp.share(r));
+    else toast('저장하지 못했습니다. 다시 시도해 주세요.');
+    return;
+  }
+  if (dl) {
+    try { await dl.save({ filename: name, data: blob }); toast('파일을 저장했습니다.'); return; }
+    catch (e) {
+      if (e && e.code === 'declined') return;
+      if (e && e.code === 'rejected_extension' && /\.hwpx$/.test(name)) {
+        // 여기서는 .hwpx 저장이 막혀 있어 zip으로 한 번 감싸서 저장
+        const u = new Uint8Array(await blob.arrayBuffer());
+        try { await dl.save({ filename: name.replace(/\.hwpx$/, '_hwpx.zip'), data: makeZip([{ name, data: u }]) }); toast('zip을 풀면 .hwpx 파일이 나옵니다.'); } catch (e2) { if (!e2 || e2.code !== 'declined') toast('이 화면에서는 저장할 수 없습니다.'); }
+        return;
+      }
+      toast('이 화면에서는 저장할 수 없습니다. 인터넷 앱(크롬 등)에서 열어 주세요.');
+      return;
     }
   }
-  addEventListener('appinstalled', () => { box.style.display = 'none'; });
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  toast('파일을 내려받았습니다. 다운로드 폴더를 확인하세요.');
+}
+async function exportAs(kind) {
+  const busy = document.getElementById('busy');
+  busy.style.display = 'flex';
+  try {
+    const pages = await collect();
+    if (!pages.length) { toast('내보낼 사진이나 설명이 없습니다.'); return; }
+    const blob = kind === 'xlsx' ? buildXlsx(pages) : buildHwpx(pages);
+    await saveFile(`사진대장_${stamp()}.${kind}`, blob);
+  } catch (e) { toast('파일을 만들지 못했습니다. 다시 시도해 주세요.'); }
+  finally { busy.style.display = 'none'; }
+}
+document.getElementById('xlsx').onclick = () => exportAs('xlsx');
+document.getElementById('hwpx').onclick = () => exportAs('hwpx');
 
-  // 오프라인에서도 열리도록 서비스 워커 등록
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+load();
+
+// ===================== 홈 화면 설치 안내 =====================
+const box = document.getElementById('install');
+const ua = navigator.userAgent;
+const framed = window.self !== window.top || !!window.AndroidApp; // claude.ai 미리보기·APK 안에서는 안내 안 함
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+let deferred = null;
+function show(html) { box.innerHTML = html; box.style.display = 'block'; }
+function closeBtn() { return '<button class="close" id="later">나중에</button>'; }
+box.addEventListener('click', e => {
+  if (e.target.id === 'later') { box.style.display = 'none'; try { localStorage.setItem('install-later', Date.now()); } catch (_) {} }
+  if (e.target.id === 'go' && deferred) {
+    deferred.prompt();
+    deferred.userChoice.finally(() => { deferred = null; box.style.display = 'none'; });
+  }
+});
+let later = 0; try { later = +localStorage.getItem('install-later') || 0; } catch (_) {}
+// '나중에'를 누르면 하루 동안 안내를 숨김 (카톡 전환은 항상)
+if (!framed && !standalone && (Date.now() - later > 864e5 || /KAKAOTALK/i.test(ua))) {
+  if (/KAKAOTALK/i.test(ua)) {
+    // 카톡 안 브라우저에서는 홈 화면 추가·파일 저장이 안 되므로 기본 브라우저로 자동 전환
+    location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+    show('<b>잠깐만요</b><br>카톡 안에서는 앱으로 저장할 수 없어서 인터넷 앱으로 다시 엽니다.<br>안 넘어가면 오른쪽 위 <b>⋮ → 다른 브라우저로 열기</b>를 눌러 주세요.' + closeBtn());
+  } else if (/iPhone|iPad/i.test(ua)) {
+    show('<b>바탕화면에 앱으로 저장하기</b><br>아래쪽 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b>를 누르세요.' + closeBtn());
+  } else {
+    addEventListener('beforeinstallprompt', e => {
+      e.preventDefault(); deferred = e;
+      show('<b>바탕화면에 앱으로 저장하기</b><br>버튼 하나로 설치됩니다. 다음부터는 아이콘만 누르세요.<button id="go">바탕화면에 추가</button>' + closeBtn());
+    });
+    setTimeout(() => {
+      if (!deferred && box.style.display !== 'block')
+        show('<b>바탕화면에 앱으로 저장하기</b><br>오른쪽 위 메뉴 <b>⋮</b> → <b>홈 화면에 추가</b> (삼성 인터넷은 <b>≡ → 현재 페이지 추가 → 홈 화면</b>)' + closeBtn());
+    }, 3000);
+  }
+}
+addEventListener('appinstalled', () => { box.style.display = 'none'; });
+
+// 오프라인에서도 열리도록 서비스 워커 등록
+if (!framed && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 </script>
 </body>
 </html>

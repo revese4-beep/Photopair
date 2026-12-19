@@ -1,5 +1,5 @@
 // 사진대장 오프라인용 서비스 워커: 파일을 캐시해 두고 인터넷 없이도 열리게 함
-const CACHE = 'photopair-v3';
+const CACHE = 'photopair-v4';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
