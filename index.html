@@ -22,6 +22,9 @@
   .slot img { width: 100%; height: 100%; object-fit: cover; }
   .slot .tag { position: absolute; top: 4px; left: 4px; background: #1e3a5fcc; color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 4px; }
   .slot.after .tag { background: #e07b1fcc; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
+  .btns button { padding: 9px 0; font-size: 14px; border: 1px solid #b7c2d0; border-radius: 6px; background: #fff; color: #1e3a5f; }
+  .btns button.cam { background: #1e3a5f; color: #fff; border-color: #1e3a5f; font-weight: bold; }
   textarea { width: 100%; margin-top: 8px; min-height: 60px; border: 1px solid #cfd7e2; border-radius: 8px; padding: 8px; font-size: 15px; resize: vertical; font-family: inherit; }
   .hint { text-align: center; color: #8a97a8; font-size: 12px; padding-bottom: 20px; }
   #install { display:none; margin:12px 12px 0; background:#e07b1f; color:#fff; border-radius:12px; padding:14px; font-size:15px; line-height:1.5; }
@@ -32,12 +35,14 @@
 </head>
 <body>
 <header>
-  <h1>사진대장 v2</h1>
+  <h1>사진대장 v2.1</h1>
   <button id="reset">전체 지우기</button>
 </header>
 <div id="install"></div>
 <main id="list"></main>
-<p class="hint">칸을 누르면 사진을 고릅니다. 내용은 폰에 자동 저장됩니다.</p>
+<p class="hint">칸을 누르거나 <b>찍기</b>를 누르면 카메라가 바로 열립니다. 찍어 둔 사진은 <b>앨범</b>에서 고르세요.<br>내용은 폰에 자동 저장됩니다.</p>
+<!-- 카메라 전용(capture: 뒤쪽 카메라 바로 열기) / 앨범 선택용 -->
+<input type="file" id="camera" accept="image/*" capture="environment" hidden>
 <input type="file" id="picker" accept="image/*" hidden>
 
 <script>
@@ -55,6 +60,7 @@
 
   const list = document.getElementById('list');
   const picker = document.getElementById('picker');
+  const camera = document.getElementById('camera');
   let target = null; // {i, side}
 
   function render() {
@@ -74,26 +80,35 @@
     });
   }
   function slot(src, i, side, label) {
-    return `<div class="slot ${side === 'b' ? 'after' : ''}" data-i="${i}" data-side="${side}">
-      <span class="tag">${label}</span>
-      ${src ? `<img src="${src}">` : '+ 사진 추가'}
+    const d = `data-i="${i}" data-side="${side}"`;
+    return `<div>
+      <div class="slot ${side === 'b' ? 'after' : ''}" ${d} data-src="camera">
+        <span class="tag">${label}</span>
+        ${src ? `<img src="${src}">` : '📷 눌러서 촬영'}
+      </div>
+      <div class="btns">
+        <button type="button" class="cam" ${d} data-src="camera">📷 찍기</button>
+        <button type="button" ${d} data-src="album">🖼 앨범</button>
+      </div>
     </div>`;
   }
 
+  // 칸 또는 '찍기' → 카메라 바로 열기, '앨범' → 사진 고르기
   list.addEventListener('click', e => {
-    const s = e.target.closest('.slot');
+    const s = e.target.closest('[data-src]');
     if (!s) return;
     target = { i: +s.dataset.i, side: s.dataset.side };
-    picker.value = '';
-    picker.click();
+    const input = s.dataset.src === 'album' ? picker : camera;
+    input.value = '';
+    input.click();
   });
   list.addEventListener('input', e => {
     if (e.target.tagName === 'TEXTAREA') { data[+e.target.dataset.i].memo = e.target.value; save(); }
   });
 
   // 사진을 긴 변 1280px JPEG로 줄여서 저장 공간 절약
-  picker.addEventListener('change', () => {
-    const f = picker.files[0];
+  function onPick(input) {
+    const f = input.files[0];
     if (!f || !target) return;
     const url = URL.createObjectURL(f);
     const img = new Image();
@@ -106,9 +121,11 @@
       URL.revokeObjectURL(url);
       save(); render();
     };
-    img.onerror = () => alert('사진을 열 수 없습니다.');
+    img.onerror = () => { URL.revokeObjectURL(url); alert('사진을 열 수 없습니다.'); };
     img.src = url;
-  });
+  }
+  picker.addEventListener('change', () => onPick(picker));
+  camera.addEventListener('change', () => onPick(camera));
 
   document.getElementById('reset').onclick = () => {
     if (!confirm('4칸 모두 지울까요?')) return;
