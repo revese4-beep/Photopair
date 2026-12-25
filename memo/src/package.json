@@ -1,0 +1,8 @@
+{
+  "name": "syncmemo-sync",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {"build": "esbuild sync.js --bundle --minify --format=iife --global-name=SyncStore --target=es2020 --outfile=../sync.js"},
+  "dependencies": {"firebase": "13.5.1"},
+  "devDependencies": {"esbuild": "0.28.2"}
+}
